@@ -336,6 +336,33 @@ document.querySelectorAll("[data-spec]").forEach(
   (b) =>
     (b.onclick = () => {
       const changed = b.dataset.spec === "changed";
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const paper = $(".specimen .paper");
+        let line = paper.querySelector(".scan-line");
+        if (!line) {
+          line = document.createElement("span");
+          line.className = "scan-line";
+          line.setAttribute("aria-hidden", "true");
+          paper.append(line);
+        }
+        line.getAnimations().forEach((animation) => animation.cancel());
+        line.animate(
+          [
+            { top: "4%", opacity: 0 },
+            { top: "12%", opacity: 0.9, offset: 0.15 },
+            { top: "88%", opacity: 0.9, offset: 0.85 },
+            { top: "97%", opacity: 0 },
+          ],
+          { duration: 760, easing: "ease-in-out" },
+        );
+        $("#spec-pay").animate(
+          [
+            { transform: "translateY(4px)", opacity: 0.55 },
+            { transform: "translateY(0)", opacity: 1 },
+          ],
+          { duration: 320 },
+        );
+      }
       $(".desk").classList.toggle("changed", changed);
       $("#spec-pay").textContent = changed ? "₹15,00,000" : "₹12,00,000";
       $("#spec-status").textContent = changed

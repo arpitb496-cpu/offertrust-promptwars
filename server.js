@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import room from "./api/room.js";
 const files = {
+  "/privacy.html": ["privacy.html", "text/html"],
   "/access.js": ["access.js", "text/javascript"],
   "/market.js": ["market.js", "text/javascript"],
   "/": ["index.html", "text/html"],

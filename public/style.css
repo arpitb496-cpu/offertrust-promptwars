@@ -578,3 +578,35 @@ dialog::backdrop {
   border-left: 3px solid var(--navy);
   padding-left: 14px;
 }
+.google-signin {
+  margin-block: 16px;
+  min-height: 40px;
+}
+.scan-line {
+  position: absolute;
+  pointer-events: none;
+  left: 3%;
+  right: 3%;
+  height: 2px;
+  background: #3d8179;
+  opacity: 0;
+  box-shadow: 0 -5px 11px #6ccbb66b;
+}
+.changed .scan-line {
+  background: #ad4828;
+  box-shadow: 0 -5px 11px #e7934973;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: arrive 0.22s ease-out;
+  }
+  .actions button {
+    transition:
+      transform 0.15s ease,
+      background-color 0.17s,
+      color 0.17s;
+  }
+  .actions button:active {
+    transform: translateY(2px);
+  }
+}

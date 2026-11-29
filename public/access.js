@@ -8,6 +8,54 @@ const esc = (v) =>
   );
 const seats = ["Reviewer", "Candidate", "Issuer", "Recruiter", "Coordinator"];
 const dlg = document.querySelector("#auth");
+let sdk;
+function loadGoogle() {
+  if (!sdk)
+    sdk = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.onload = () => resolve(window.google.accounts.id);
+      script.onerror = () => {
+        sdk = undefined;
+        script.remove();
+        reject(new Error("Google sign-in could not load in this browser."));
+      };
+      document.head.append(script);
+    });
+  return sdk;
+}
+async function googleButton(form, complete) {
+  const response = await fetch("/api/room?google=1", { cache: "no-store" });
+  if (!response.ok) return;
+  const options = await response.json();
+  if (!options.enabled) return;
+  const identity = await loadGoogle();
+  if (!form.isConnected || !dlg.open) return;
+  const container = document.createElement("div");
+  container.className = "google-signin";
+  form.after(container);
+  identity.initialize({
+    client_id: options.clientId,
+    nonce: options.nonce,
+    auto_select: false,
+    callback: async (result) => {
+      if (!form.isConnected || !dlg.open) return;
+      const values = Object.fromEntries(new FormData(form));
+      delete values.password;
+      for (const input of form.querySelectorAll("input:not([type=password])"))
+        if (!input.reportValidity()) return;
+      await complete({ ...values, credential: result.credential });
+    },
+  });
+  identity.renderButton(container, {
+    type: "standard",
+    theme: "outline",
+    size: "large",
+    text: "continue_with",
+    shape: "rectangular",
+  });
+}
 export function initAccounts(call, enter) {
   function panel(action, link = {}) {
     const newMember = action !== "login";
@@ -54,25 +102,31 @@ export function initAccounts(call, enter) {
       "</button></form>";
     if (!dlg.open) dlg.showModal();
     content.querySelector("input").focus();
-    content.querySelector("form").onsubmit = async (e) => {
-      e.preventDefault();
-      const f = e.currentTarget;
-      f.querySelector("button").disabled = true;
+    const f = content.querySelector("form");
+    async function complete(fields) {
+      const submit = f.querySelector("button");
+      if (submit.disabled) return;
+      submit.disabled = true;
       try {
-        const result = await call({
-          ...link,
-          ...Object.fromEntries(new FormData(f)),
-          action,
-        });
+        const result = await call({ ...link, ...fields, action });
         dlg.close();
         content.replaceChildren();
         history.replaceState(null, "", location.pathname);
         enter(result);
       } catch (err) {
         f.querySelector("[role=alert]").textContent = err.message;
-        f.querySelector("button").disabled = false;
+        submit.disabled = false;
       }
+    }
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      complete(Object.fromEntries(new FormData(f)));
     };
+    googleButton(f, complete).catch(() => {
+      if (f.isConnected)
+        f.querySelector("[role=alert]").textContent =
+          "Google sign-in is unavailable in this browser. Password sign-in is available.";
+    });
   }
   document.querySelector("#create").onclick = () => panel("create");
   document.querySelector("#account-button").onclick = () => panel("login");

@@ -1,4 +1,5 @@
 import { seed, act, project, letter, requireThat } from "../lib/domain.js";
+import { googleSubject } from "../lib/google.js";
 import { read, save, storeEvidence, evidence } from "../lib/store.js";
 
 import {
@@ -20,6 +21,7 @@ function cookie(res, id, token) {
   res.setHeader("Set-Cookie", [
     "ot_room=" + (id || "") + options,
     "ot_session=" + (token || "") + options,
+    "ot_google=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0",
   ]);
 }
 export default async function handler(req, res) {
@@ -40,6 +42,19 @@ export default async function handler(req, res) {
       "Method unavailable.",
       405,
     );
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (req.method === "GET" && url.searchParams.has("google")) {
+      if (!clientId) return send(200, { enabled: false });
+      const nonce = key();
+      res.setHeader(
+        "Set-Cookie",
+        "ot_google=" +
+          nonce +
+          "; Path=/; HttpOnly; SameSite=Strict; Max-Age=300" +
+          (process.env.VERCEL || process.env.K_SERVICE ? "; Secure" : ""),
+      );
+      return send(200, { enabled: true, clientId, nonce });
+    }
     let body;
     if (req.method === "POST") {
       requireThat(
@@ -70,10 +85,22 @@ export default async function handler(req, res) {
         body && typeof body === "object",
         "A request object is required.",
       );
+      const verifiedSub =
+        body.credential && ["create", "join", "login"].includes(body.action)
+          ? await googleSubject(
+              body.credential,
+              (req.headers.cookie || "").match(
+                /(?:^|; *)ot_google=([a-f0-9]{64})(?:;|$)/,
+              )?.[1],
+              clientId,
+            )
+          : undefined;
       if (body.action === "create") {
         const room = key(),
           s = seed();
-        s.members = { Reviewer: await account(body.name, body.password) };
+        s.members = {
+          Reviewer: await account(body.name, body.password, verifiedSub),
+        };
         s.actor = "Reviewer";
         s.invites = {};
         s.orgApproved = false;
@@ -97,7 +124,8 @@ export default async function handler(req, res) {
           ["Reviewer", ...participants].includes(body.role),
           "Invalid role.",
         );
-        if (body.action === "join") await redeem(s, body);
+        if (body.action === "join")
+          await redeem(s, body, Date.now(), verifiedSub);
         else {
           const attempts = (s.attempts ||= {});
           const recent = (attempts[body.role] || []).filter(
@@ -109,7 +137,13 @@ export default async function handler(req, res) {
             429,
           );
           try {
-            await checkPassword(s.members[body.role], body.password);
+            if (verifiedSub)
+              requireThat(
+                s.members[body.role]?.googleSub === verifiedSub,
+                "This Google account is not registered for this seat.",
+                401,
+              );
+            else await checkPassword(s.members[body.role], body.password);
           } catch (error) {
             attempts[body.role] = [...recent, Date.now()];
             await save(body.workspace, s, entry.etag);

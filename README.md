@@ -58,6 +58,10 @@ The first suite checks the guided flow. The second creates five isolated session
 
 The Vercel app uses a private Blob store. The Cloud Run container uses a separate private Google Cloud Storage bucket and its runtime service account. Accounts and practice rooms belong to the deployment on which they were created.
 
+### Google sign-in
+
+Registered workspace creation, invitation redemption and returning sign-in support Google Identity Services. Choose a workspace name or seat as prompted and use the Google button. Use the same method on subsequent visits. Existing password seats keep password sign-in. To enable Google on another deployment, register its exact HTTPS origin in a Google OAuth web client and set the server environment variable `GOOGLE_CLIENT_ID`. The backend verifies Google’s signature, audience, issuer, expiry and a short-lived browser nonce before issuing an application session.
+
 ### Deploy from Google Cloud Shell
 
 Select your billing-enabled hackathon project, activate Cloud Shell, and run these commands from its terminal.
