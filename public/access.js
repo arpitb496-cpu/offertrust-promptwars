@@ -25,7 +25,7 @@ function loadGoogle() {
     });
   return sdk;
 }
-async function googleButton(form, complete) {
+async function googleButton(form, action, link) {
   const response = await fetch("/api/room?google=1", { cache: "no-store" });
   if (!response.ok) return;
   const options = await response.json();
@@ -34,19 +34,45 @@ async function googleButton(form, complete) {
   if (!form.isConnected || !dlg.open) return;
   const container = document.createElement("div");
   container.className = "google-signin";
-  form.after(container);
+  const hint = document.createElement("p");
+  const field = form.elements.namedItem(
+    action === "login" ? "workspace" : "name",
+  );
+  hint.textContent =
+    "Enter your " +
+    (action === "login"
+      ? "workspace ID"
+      : field.labels[0].textContent.toLowerCase()) +
+    " above to continue with Google.";
+  form.after(hint, container);
+  function prepare() {
+    container.hidden = !field.validity.valid;
+    hint.hidden = !container.hidden;
+    if (container.hidden) {
+      sessionStorage.removeItem("offertrust.google");
+      return;
+    }
+    const fields = { ...link, action };
+    for (const name of ["name", "workspace", "role"]) {
+      const input = form.elements.namedItem(name);
+      if (input) fields[name] = input.value.trim();
+    }
+    sessionStorage.setItem("offertrust.google", JSON.stringify(fields));
+  }
+  prepare();
+  form.addEventListener("input", prepare);
+  form.addEventListener("change", prepare);
+  dlg.addEventListener(
+    "close",
+    () => sessionStorage.removeItem("offertrust.google"),
+    { once: true },
+  );
   identity.initialize({
     client_id: options.clientId,
     nonce: options.nonce,
     auto_select: false,
-    callback: async (result) => {
-      if (!form.isConnected || !dlg.open) return;
-      const values = Object.fromEntries(new FormData(form));
-      delete values.password;
-      for (const input of form.querySelectorAll("input:not([type=password])"))
-        if (!input.reportValidity()) return;
-      await complete({ ...values, credential: result.credential });
-    },
+    ux_mode: "redirect",
+    login_uri: location.origin + "/api/google-return",
   });
   identity.renderButton(container, {
     type: "standard",
@@ -78,7 +104,7 @@ export function initAccounts(call, enter) {
       esc(text) +
       '</p><form id="credentials">' +
       (action === "login"
-        ? '<label>Workspace ID<input name="workspace" required minlength="64" maxlength="64" autocomplete="off" value="' +
+        ? '<label>Workspace ID<input name="workspace" required minlength="64" maxlength="64" pattern="[a-f0-9]{64}" autocomplete="off" value="' +
           esc(link.workspace || "") +
           '"></label><label>Role <select name="role">' +
           seats.map((r) => "<option>" + r + "</option>").join("") +
@@ -93,7 +119,7 @@ export function initAccounts(call, enter) {
         : "") +
       '<label>Password<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="' +
       (newMember ? "new-password" : "current-password") +
-      '"></label><small>Use at least 12 characters.</small><p role="alert"></p><button>' +
+      '"></label><small>For password sign-in, use at least 12 characters. Google sign-in only needs the fields above the password.</small><p role="alert"></p><button>' +
       {
         create: "Create workspace",
         join: "Register and enter",
@@ -122,7 +148,7 @@ export function initAccounts(call, enter) {
       e.preventDefault();
       complete(Object.fromEntries(new FormData(f)));
     };
-    googleButton(f, complete).catch(() => {
+    googleButton(f, action, link).catch(() => {
       if (f.isConnected)
         f.querySelector("[role=alert]").textContent =
           "Google sign-in is unavailable in this browser. Password sign-in is available.";

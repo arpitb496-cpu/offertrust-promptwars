@@ -60,7 +60,7 @@ The Vercel app uses a private Blob store. The Cloud Run container uses a separat
 
 ### Google sign-in
 
-Registered workspace creation, invitation redemption and returning sign-in support Google Identity Services. Choose a workspace name or seat as prompted and use the Google button. Use the same method on subsequent visits. Existing password seats keep password sign-in. To enable Google on another deployment, register its exact HTTPS origin in a Google OAuth web client and set the server environment variable `GOOGLE_CLIENT_ID`. The backend verifies Google’s signature, audience, issuer, expiry and a short-lived browser nonce before issuing an application session.
+Registered workspace creation, invitation redemption and returning sign-in support Google Identity Services. For a new workspace enter your display name. For a returning seat enter your workspace ID and select your role. The Google button opens account selection in the same tab. Use the same method on subsequent visits. Existing password seats keep password sign-in. To enable Google on another deployment, register its exact HTTPS origin and the full authorized redirect URI `https://<your-host>/api/google-return` in a Google OAuth web client, then set the server environment variable `GOOGLE_CLIENT_ID`. The backend verifies Google’s signature, audience, issuer, expiry and a short-lived browser nonce before issuing an application session.
 
 ### Deploy from Google Cloud Shell
 
