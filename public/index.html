@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#102e2b" />
-    <title>OfferTrust · Recruitment verification</title>
+    <meta name="theme-color" content="#f6f3eb" />
+    <title>OfferTrust — Offer verification desk</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -12,69 +12,97 @@
     <a class="skip" href="#main">Skip to workspace</a>
     <header>
       <div class="wrap mast">
-        <a class="brand" href="/"><i aria-hidden="true">✓</i>OfferTrust</a
-        ><span class="headnote">Recruitment verification portal</span>
+        <a class="brand" href="/"><i aria-hidden="true">O</i>OfferTrust</a>
+        <div class="row">
+          <button class="plain" id="account-button">
+            Workspace sign in ↗
+          </button>
+        </div>
       </div>
     </header>
-    <main class="wrap" id="main">
+    <main id="main" class="wrap">
       <div id="welcome">
-        <section class="hero">
-          <div>
-            <p class="eyebrow">Candidate workspace</p>
-            <h1>Your offer,<br /><em>on record.</em></h1>
-            <p class="lead">
-              Verify a recruitment letter against its issuer’s record. Decide
-              exactly which pay details a recruiter can see.
+        <section class="cover">
+          <div class="intro">
+            <p class="eyebrow">
+              <span class="rule"></span> Recruitment verification desk
             </p>
-            <button id="start">
-              Open guided demo <span aria-hidden="true">↗</span></button
-            ><small
-              >Fictional records · Private practice room · No sign-up</small
-            >
-          </div>
-          <aside class="preview" aria-label="Illustrative offer preview">
-            <div class="dochead">
-              <span class="monogram">JL</span><span>JUNIPER LABS</span>
+            <h1>Read the offer.<br /><em>Check the proof.</em></h1>
+            <p class="lead">
+              Trace a letter back to its issuer. Keep salary details in the
+              candidate’s hands.
+            </p>
+            <div class="actions">
+              <button id="start">
+                Open guided demo <span aria-hidden="true">→</span></button
+              ><button id="create" class="secondary">Create workspace</button>
             </div>
-            <h2>Offer letter</h2>
-            <p>Product Engineer</p>
-            <hr />
-            <dl>
-              <dt>Candidate</dt>
-              <dd>Asha Rao</dd>
-              <dt>Annual fixed pay</dt>
-              <dd>₹12,00,000</dd>
-              <dt>Variable pay</dt>
-              <dd>₹2,00,000</dd>
-            </dl>
-            <div class="stamp">✓ &nbsp; Issuer record</div>
+            <small>The demo uses fictional people and letters.</small>
+          </div>
+          <aside
+            class="desk"
+            aria-label="Interactive fictional offer comparison"
+          >
+            <div class="desk-label">
+              Specimen viewer <span>Juniper Labs</span>
+            </div>
+            <div class="specimen">
+              <div class="paper">
+                <div class="letterhead">Juniper <i>Labs</i></div>
+                <div class="paper-rule"></div>
+                <p class="paper-title">Letter of offer</p>
+                <p>Asha Rao · Product Engineer</p>
+                <dl>
+                  <dt>Annual fixed pay</dt>
+                  <dd id="spec-pay">₹12,00,000</dd>
+                  <dt>Variable pay</dt>
+                  <dd>₹2,00,000</dd>
+                </dl>
+                <div class="seal" id="spec-status">✓ Matches issuer copy</div>
+              </div>
+            </div>
+            <div class="desk-foot">
+              <span>Compare sample</span>
+              <div class="seg">
+                <button aria-pressed="true" data-spec="original">
+                  Original</button
+                ><button aria-pressed="false" data-spec="changed">
+                  Altered
+                </button>
+              </div>
+            </div>
           </aside>
         </section>
-        <section class="journey">
-          <article>
-            <b>01 / Verify</b>
-            <h2>Check the letter</h2>
+        <section class="walk">
+          <h2>Inside the desk</h2>
+          <div>
+            <h3>Verification receipts</h3>
             <p>
-              Compare the document fingerprint with the original issuer copy.
+              See which PDF matches the company’s record and which copy needs
+              review.
             </p>
-          </article>
-          <article>
-            <b>02 / Consent</b>
-            <h2>Choose what to share</h2>
+          </div>
+          <div>
+            <h3>Selective disclosure</h3>
             <p>
-              Give a named recruiter time-limited access to selected fields.
+              Share fixed pay with a named recruiter, set an expiry, then revoke
+              access.
             </p>
-          </article>
-          <article>
-            <b>03 / Review</b>
-            <h2>Resolve discrepancies</h2>
-            <p>
-              Follow the evidence from a reported mismatch to a reviewed
-              decision.
-            </p>
-          </article>
+          </div>
+          <div>
+            <h3>Evidence and appeals</h3>
+            <p>Track the evidence and the reason behind each fraud decision.</p>
+          </div>
         </section>
       </div>
+      <dialog id="auth">
+        <form method="dialog">
+          <button aria-label="Close account panel" class="plain close">
+            Close ×
+          </button>
+        </form>
+        <div id="auth-content"></div>
+      </dialog>
       <div id="workspace"></div>
       <p id="notice" role="status" aria-live="polite"></p>
     </main>

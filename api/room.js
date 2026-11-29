@@ -1,7 +1,27 @@
-import { randomBytes } from "node:crypto";
 import { seed, act, project, letter, requireThat } from "../lib/domain.js";
-import { read, save } from "../lib/store.js";
+import { read, save, storeEvidence, evidence } from "../lib/store.js";
 
+import {
+  account,
+  checkPassword,
+  identify,
+  invite,
+  key,
+  participants,
+  redeem,
+  session,
+  signout,
+} from "../lib/accounts.js";
+function cookie(res, id, token) {
+  const options =
+    "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
+    (id ? 86400 : 0) +
+    (process.env.VERCEL || process.env.K_SERVICE ? "; Secure" : "");
+  res.setHeader("Set-Cookie", [
+    "ot_room=" + (id || "") + options,
+    "ot_session=" + (token || "") + options,
+  ]);
+}
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -50,26 +70,124 @@ export default async function handler(req, res) {
         body && typeof body === "object",
         "A request object is required.",
       );
-      if (body.action === "start") {
-        const key = randomBytes(32).toString("hex"),
+      if (body.action === "create") {
+        const room = key(),
           s = seed();
-        await save(key, s);
-        res.setHeader(
-          "Set-Cookie",
-          "ot_room=" +
-            key +
-            "; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400" +
-            (process.env.VERCEL || process.env.K_SERVICE ? "; Secure" : ""),
+        s.members = { Reviewer: await account(body.name, body.password) };
+        s.actor = "Reviewer";
+        s.invites = {};
+        s.orgApproved = false;
+        s.expires = Date.now() + 30 * 86400000;
+        s.events = [];
+        s.offers = [];
+        const token = session(s.members.Reviewer);
+        await save(room, s);
+        cookie(res, room, token);
+        return send(201, { ...project(s), workspace: room });
+      }
+      if (body.action === "join" || body.action === "login") {
+        const entry = await read(body.workspace);
+        requireThat(
+          entry?.state.members && entry.state.expires > Date.now(),
+          "Workspace unavailable.",
+          401,
         );
+        const s = entry.state;
+        requireThat(
+          ["Reviewer", ...participants].includes(body.role),
+          "Invalid role.",
+        );
+        if (body.action === "join") await redeem(s, body);
+        else {
+          const attempts = (s.attempts ||= {});
+          const recent = (attempts[body.role] || []).filter(
+            (t) => t > Date.now() - 600000,
+          );
+          requireThat(
+            recent.length < 8,
+            "Too many attempts. Try again in ten minutes.",
+            429,
+          );
+          try {
+            await checkPassword(s.members[body.role], body.password);
+          } catch (error) {
+            attempts[body.role] = [...recent, Date.now()];
+            await save(body.workspace, s, entry.etag);
+            throw error;
+          }
+          attempts[body.role] = [];
+        }
+        const token = session(s.members[body.role]);
+        s.actor = body.role;
+        await save(body.workspace, s, entry.etag);
+        cookie(res, body.workspace, token);
+        return send(200, { ...project(s), workspace: body.workspace });
+      }
+      if (body.action === "start") {
+        const room = key(),
+          s = seed();
+        await save(room, s);
+        cookie(res, room);
         return send(201, project(s));
       }
     }
     const row = await read(id);
     requireThat(
       row && row.state.expires > Date.now(),
-      "Start a fresh demo to continue.",
+      "Open a workspace to continue.",
       401,
     );
+    const s = row.state;
+    const token = (req.headers.cookie || "").match(
+      /(?:^|; *)ot_session=([a-f0-9]{64})(?:;|$)/,
+    )?.[1];
+    if (s.members) {
+      s.actor = identify(s, token);
+      requireThat(s.actor, "Sign in to your workspace.", 401);
+    }
+    const view = () => ({
+      ...project(s),
+      ...(s.members ? { workspace: id } : {}),
+    });
+    if (body?.action === "logout") {
+      if (s.members) {
+        signout(s, token);
+        await save(id, s, row.etag);
+      }
+      cookie(res);
+      return send(200, { signedOut: true });
+    }
+    if (body?.action === "invite") {
+      requireThat(s.members, "Invitations need a registered workspace.", 403);
+      const ticket = invite(s, body.role);
+      await save(id, s, row.etag);
+      return send(200, {
+        ...view(),
+        invitation: { role: body.role, token: ticket },
+      });
+    }
+    if (req.method === "GET" && url.searchParams.has("evidence")) {
+      const digest = url.searchParams.get("evidence");
+      requireThat(
+        s.members && ["Issuer", "Candidate", "Reviewer"].includes(s.actor),
+        "Evidence unavailable.",
+        403,
+      );
+      requireThat(
+        /^[a-f0-9]{64}$/.test(digest) &&
+          s.offers.some((o) =>
+            o.files.some((f) => f.digest === digest && f.retained),
+          ),
+        "Evidence unavailable.",
+        404,
+      );
+      res.setHeader("Content-Type", "application/octet-stream");
+      res.setHeader(
+        "Content-Disposition",
+        'attachment; filename="offer-evidence.pdf"',
+      );
+      return res.end(await evidence(id, digest));
+    }
     if (req.method === "GET" && url.searchParams.has("pdf")) {
       requireThat(
         ["Candidate", "Issuer"].includes(row.state.actor),
@@ -79,8 +197,13 @@ export default async function handler(req, res) {
       const o = row.state.offers.find(
         (x) => x.id === url.searchParams.get("id"),
       );
-      requireThat(o, "Document unavailable.", 404);
+      requireThat(o && !o.submitted, "Document unavailable.", 404);
       const changed = url.searchParams.get("pdf") === "changed";
+      requireThat(
+        !changed || !s.members,
+        "Altered samples are only available in the demo.",
+        403,
+      );
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
@@ -89,10 +212,23 @@ export default async function handler(req, res) {
       return res.end(letter(o, changed));
     }
     if (req.method === "POST") {
-      act(row.state, body);
+      act(s, body);
+      if (["verify", "submitLetter"].includes(body.action) && s.members) {
+        const receipt = (
+          body.action === "submitLetter"
+            ? s.offers.at(-1)
+            : s.offers.find((o) => o.id === body.id)
+        ).files.at(-1);
+        await storeEvidence(
+          id,
+          receipt.digest,
+          Buffer.from(body.file, "base64"),
+        );
+        receipt.retained = true;
+      }
       await save(id, row.state, row.etag);
     }
-    send(200, project(row.state));
+    send(200, view());
   } catch (e) {
     const status = e.status || (e instanceof SyntaxError ? 400 : 500);
     if (status === 500) console.error("Storage/API failure", e.name);

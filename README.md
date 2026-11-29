@@ -1,23 +1,43 @@
 # OfferTrust
 
-A recruitment verification demo for PromptWars 2026. Compare a candidate’s PDF with the issuing company’s record, then let the candidate choose exactly which compensation fields another recruiter may see.
+A recruitment verification desk for PromptWars 2026. The issuing organization checks the letter, the candidate controls disclosure, and a reviewer can trace a fraud decision back to its evidence.
 
-[Open the guided demo](https://offertrust-promptwars.vercel.app)
+[Open OfferTrust on Vercel](https://offertrust-promptwars.vercel.app)
 
-![OfferTrust demo landing page](interface.png)
+![OfferTrust’s interactive letter comparison](interface.png)
 
-## Try it in 90 seconds
+## A 90-second walkthrough
 
-1. Open a guided demo. As candidate Asha Rao, choose **Verify original sample**. This downloads the issuer PDF and submits its bytes through the same endpoint as a manual upload. Try again to see duplicate detection.
-2. Select **Annual fixed pay**, choose an expiry, and save consent. Open **Recruiter**. Lumen sees only the selected amount.
-3. Switch to **Candidate**, revoke access and reopen **Recruiter**. The server now returns an empty offers list.
-4. For a second case, download the altered sample, upload it and expand its pending receipt. Report the discrepancy with a reason. As **Reviewer**, inspect the receipt and record a decision. As **Issuer**, appeal an upheld case. The reviewer can reverse the flag. See the history in the investigation register.
+1. On the landing page, toggle **Altered**. The fictional fixed pay jumps from ₹12 lakh to ₹15 lakh. Open the guided demo.
+2. Choose **Verify original sample**. The browser submits an actual generated PDF for server-side fingerprint verification. A second upload of the same bytes produces a duplicate warning.
+3. Share **Annual fixed pay**, open **Recruiter**, and inspect the authorized amount. Revoke from **Candidate**, then return to **Recruiter** to see the disclosure disappear.
+4. Choose **Check altered sample**. The pending receipt shows the changed values for this known fixture. Report the discrepancy, add a reason, and switch to **Reviewer** to decide the case. The subject can appeal; the reviewer can reverse the flag.
 
-The issuer can also create a new letter and withdraw an outstanding offer. Candidates can accept, decline or record joining. Published salary bands in the comparison panel are illustrative and separate from private records.
+## Registered workspaces
+
+Choose **Create workspace** to register as the reviewer of a private placement group. Expand **Account** to save the workspace ID and generate individual invitations. Invitees open their links in separate browser profiles, register a password, and thereafter sign in with workspace ID, role and password. The prototype supports one person per role per workspace.
+
+| Role | What to try |
+| --- | --- |
+| Reviewer / admin | Invite members, check an issuer's evidence reference independently, approve or reject issuance authority, inspect case evidence and resolve appeals. |
+| Issuer / company HR | Submit organization evidence, issue a PDF with fixed pay and variable pay, inspect private candidate-submitted PDFs, confirm or reject receipts, publish roles and salary ranges, or withdraw an offer. |
+| Candidate | Register a profile, upload an existing external PDF for review, track verification and employment status, select disclosure fields and expiry, revoke, and view activity notifications. |
+| Requesting recruiter | Request access from the candidate and view only the granted fields of currently eligible offers. |
+| Placement coordinator | See counts of offer records, verified offers, joined candidates and open cases. Compare organization-published pay ranges and browse explicitly listed roles. |
+
+An official issuer-generated PDF can be matched byte-for-byte. An external PDF with candidate-declared amounts requires issuer inspection and a reasoned decision. A mismatch starts a review. Only an upheld decision creates a workspace blacklist entry. Reports can name the candidate, issuer or requesting recruiter.
+
+## Data boundaries
+
+- The switchable guided demo uses fictional identities and discards uploaded bytes after computing SHA-256. Its side-by-side salary comparison recognizes the known modified sample by its fingerprint. Other uploads do not receive an invented field-level diagnosis.
+- Registered workspaces use salted scrypt passwords, role-bound expiring sessions, one-time invitations and server-side authorization. Sessions are stored as token hashes. Sign-out invalidates the session. Private PDFs are available as attachments to the candidate, issuer and workspace reviewer. Coordinators and requesting recruiters cannot download them.
+- Applicant salary and evidence stay out of the published directory. Only an issuer can explicitly list a verified company/role pair or publish a separate pay band. Access to an individual's compensation requires consent at read time.
+- Room state uses a private Vercel Blob store with conditional writes and uncached reads. Local mode uses atomic file replacement in a single Node process. JSON mutations require a custom header, origin checks for browsers and SameSite cookies. Audit history is application-managed.
+- Demo sessions expire after 24 hours; registered groups expire after 30 days. Expiry disables access. Automatic storage deletion, independent accreditation, email delivery, malware scanning, and account recovery are outside this prototype. Use fictional documents for evaluation.
 
 ## Run and test
 
-Requires Node 20 or newer and npm.
+Requires Node 20 or newer.
 
 ```sh
 npm ci
@@ -25,25 +45,17 @@ npm test
 npm start
 ```
 
-Open http://localhost:8080. To exercise the live HTTP path while the server runs, use `node scripts/smoke.mjs http://localhost:8080`. The same command accepts a deployed origin. The smoke test creates two fictional practice rooms.
+Open http://localhost:8080. With the server running, execute both HTTP suites.
 
-## Architecture and security
+```sh
+node scripts/smoke.mjs http://localhost:8080
+node scripts/accounts-smoke.mjs http://localhost:8080
+```
 
-- Browser UI uses accessible HTML forms, keyboard-operable controls and a live status region. User-entered values are escaped before rendering.
-- One Node API enforces persona permissions, offer status, recipient, expiry, case holds and consent. The recruiter response is built from an explicit field allowlist.
-- Private Vercel Blob stores one document per room. Reads bypass the CDN and writes use the previous ETag to prevent lost updates. Local development uses atomic file replacement. Local storage supports a single process.
-- A random 256-bit room cookie is HttpOnly, SameSite=Strict and Secure on Vercel. Rooms become inaccessible after 24 hours. State-changing browser requests require JSON and a custom header. Responses containing room data are never cached.
-- Upload size and PDF structure are checked before hashing. Original uploads are discarded after hashing. A receipt records the SHA-256 fingerprint, time and review state. An unmatched letter needs review, and a duplicate alone cannot trigger blacklisting.
-- Compensation values are annual INR. For these fictional offers CTC is the sum of fixed pay and variable pay.
+The first suite checks the guided flow. The second creates five isolated sessions and tests registration, organization approval, private evidence access, selective disclosure, logout, manual verification, the directory and coordinator visibility. Both scripts accept a deployed origin.
 
-## Deployment
+## Hosting and tool use
 
-The Vercel project serves static files from public/ and a Node function from api/room.js. Connect a **private** Blob store to the production environment before deploying. Credentials belong in deployment environment variables. The Dockerfile supports running the same Node HTTP service on another container host. A multi-instance container deployment needs a shared private store.
+The live Vercel app serves the static interface from `public/` and the API from `api/room.js`. Connect a private Blob store to production. The Dockerfile packages the same app for Cloud Run. Configure a shared private store through a secret-managed `BLOB_READ_WRITE_TOKEN` for durable multi-instance container operation. Never commit credentials.
 
-## Antigravity contribution
-
-Google Antigravity CLI produced acceptance criteria for field-level consent, expiration, duplicate handling, post-revocation reads and evidence-backed appeals. These informed the domain tests and HTTP smoke test. Codex implemented and deployed the application.
-
-## Scope of the demo
-
-All four personas are intentionally switchable inside a visitor’s isolated room. The named organization and identities are fictional and pre-approved. The demo does not onboard or authenticate real people or companies. Do not upload real offer letters. A fingerprint match proves byte equality with this sandbox’s issuer record. The app does not independently authenticate arbitrary external PDFs or determine fraud automatically. Reviewers of unknown uploads have the hash and reporter's statement, not retained original documents. Audit history is application-managed. Room expiry disables access; automatic deletion from storage is not implemented.
+Google Antigravity CLI supplied acceptance criteria for verification, field-level disclosure, duplicate detection, expiry, revocation and fraud appeals. Codex implemented the application and exercised the live workflows. The Hack2Skill submission form specifically requests a Cloud Run URL.
