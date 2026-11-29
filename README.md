@@ -4,6 +4,8 @@ A recruitment verification demo for PromptWars 2026. Compare a candidate’s PDF
 
 [Open the guided demo](https://offertrust-promptwars.vercel.app)
 
+![OfferTrust demo landing page](interface.png)
+
 ## Try it in 90 seconds
 
 1. Open a guided demo. As candidate Asha Rao, choose **Verify original sample**. This downloads the issuer PDF and submits its bytes through the same endpoint as a manual upload. Try again to see duplicate detection.
