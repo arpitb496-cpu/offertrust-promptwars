@@ -56,6 +56,18 @@ The first suite checks the guided flow. The second creates five isolated session
 
 ## Hosting and tool use
 
-The live Vercel app serves the static interface from `public/` and the API from `api/room.js`. Connect a private Blob store to production. The Dockerfile packages the same app for Cloud Run. Configure a shared private store through a secret-managed `BLOB_READ_WRITE_TOKEN` for durable multi-instance container operation. Never commit credentials.
+The Vercel app uses a private Blob store. The Cloud Run container uses a separate private Google Cloud Storage bucket and its runtime service account. Accounts and practice rooms belong to the deployment on which they were created.
+
+### Deploy from Google Cloud Shell
+
+Select your billing-enabled hackathon project, activate Cloud Shell, and run these commands from its terminal.
+
+```bash
+git clone https://github.com/arpitb496-cpu/offertrust-promptwars.git
+cd offertrust-promptwars
+bash scripts/deploy-cloud-run.sh
+```
+
+The script prints the selected project, asks you to type its ID, enables the required APIs, creates identities for the build and runtime, configures private object storage and deploys a public web service. It caps the service at two instances and permits scale to zero. Google billing or credits apply. Running it requires permission to create resources and grant the documented project and bucket roles. It runs the public demo smoke test against the new URL. Submit the URL on the final verified line. If the repository is already cloned in Cloud Shell, run `git pull --ff-only` inside it before the script.
 
 Google Antigravity CLI supplied acceptance criteria for verification, field-level disclosure, duplicate detection, expiry, revocation and fraud appeals. Codex implemented the application and exercised the live workflows. The Hack2Skill submission form specifically requests a Cloud Run URL.
